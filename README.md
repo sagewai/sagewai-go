@@ -8,7 +8,7 @@ Sagewai's official client libraries exist to make integration seamless for devel
 ## Install
 
 ```bash
-go get github.com/sagecurator/sagewai-go
+go get github.com/sagewai/sagewai-go
 ```
 
 Requires Go 1.24+.
@@ -22,7 +22,7 @@ package main
 import (
     "context"
     "fmt"
-    sagewai "github.com/sagecurator/sagewai-go"
+    sagewai "github.com/sagewai/sagewai-go"
 )
 
 func main() {
@@ -163,11 +163,11 @@ fmt.Printf("Total runs: %d, Tools: %v\n", detail.TotalRuns, detail.Tools)
 ## Documentation
 
 - [Sagewai Docs](https://docs.sagewai.ai)
-- [OpenAPI Spec](https://github.com/sagecurator/atelier/blob/main/packages/sagewai/openapi/sagewai.yaml)
-- [GitHub](https://github.com/sagecurator/atelier)
+- [OpenAPI Spec](https://github.com/sagewai/sagewai/blob/main/packages/sagewai/openapi/sagewai.yaml)
+- [GitHub](https://github.com/sagewai/sagewai)
 
 ## License
 
 AGPL-3.0. See [LICENSE](../../../packages/sagewai/LICENSE).
 
-Built by [Sagecurator](https://sagewai.ai).
+Built by [Ali Arda Diri](https://sagewai.ai).

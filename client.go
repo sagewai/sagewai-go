@@ -4,7 +4,7 @@
 //
 // License: AGPL-3.0
 // Docs: https://docs.sagewai.ai
-// OpenAPI: https://github.com/sagecurator/atelier/blob/main/packages/sagewai/openapi/sagewai.yaml
+// OpenAPI: https://github.com/sagewai/sagewai/blob/main/packages/sagewai/openapi/sagewai.yaml
 package sagewai
 
 import (
