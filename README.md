@@ -170,4 +170,4 @@ fmt.Printf("Total runs: %d, Tools: %v\n", detail.TotalRuns, detail.Tools)
 
 AGPL-3.0. See [LICENSE](../../../packages/sagewai/LICENSE).
 
-Built by [Ali Arda Diri](https://sagewai.ai).
+Built by [Ali Arda Diri](https://sagecurator.com)(https://sagewai.ai).
