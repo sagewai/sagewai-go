@@ -1,7 +1,10 @@
 package sagewai
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
@@ -38,5 +41,60 @@ func TestEnqueueRequestSerialization(t *testing.T) {
 	want := `{"input_data":{"brief":"build a portfolio site"},"execution_mode":"full","security_profile_ref":"customer-portfolio","artifact_destination":{"type":"github","target":"org/repo"}}`
 	if string(b) != want {
 		t.Fatalf("got %s, want %s", b, want)
+	}
+}
+
+func TestEnqueueRun(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/api/v1/workflows/build-site/runs" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		var got EnqueueRequest
+		if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if got.ExecutionMode != ExecutionModeFull {
+			t.Fatalf("execution_mode: got %s, want full", got.ExecutionMode)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(EnqueueResponse{RunID: "abc123", Status: "pending"})
+	}))
+	defer srv.Close()
+
+	client := NewClient(WithBaseURL(srv.URL), WithAPIKey("test"))
+	resp, err := client.EnqueueRun(context.Background(), "build-site", &EnqueueRequest{
+		InputData:     map[string]any{"brief": "..."},
+		ExecutionMode: ExecutionModeFull,
+	})
+	if err != nil {
+		t.Fatalf("enqueue: %v", err)
+	}
+	if resp.RunID != "abc123" || resp.Status != "pending" {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+}
+
+func TestGetWorkflowRun(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/workflows/runs/abc123" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(WorkflowRun{
+			WorkflowName:  "build-site",
+			RunID:         "abc123",
+			Status:        "completed",
+			ExecutionMode: ExecutionModeFull,
+		})
+	}))
+	defer srv.Close()
+
+	client := NewClient(WithBaseURL(srv.URL), WithAPIKey("test"))
+	run, err := client.GetWorkflowRun(context.Background(), "abc123")
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if run.Status != "completed" {
+		t.Fatalf("status: got %s, want completed", run.Status)
 	}
 }

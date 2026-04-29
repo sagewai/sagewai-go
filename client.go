@@ -345,6 +345,32 @@ func (c *Client) RevokeToken(ctx context.Context, tokenID string) error {
 	return c.post(ctx, "/gateway/tokens/"+url.PathEscape(tokenID)+"/revoke", nil, nil)
 }
 
+// ── Workflow runs ───────────────────────────────────────────
+
+// EnqueueRun submits a new run for a registered workflow. Maps to
+// docs/architecture/execution-modes.md and DurableWorkflow.enqueue
+// in the platform SDK. The control plane persists a workflow_runs row
+// in pending status; a worker claims it and executes per execution_mode.
+func (c *Client) EnqueueRun(ctx context.Context, workflowName string, req *EnqueueRequest) (*EnqueueResponse, error) {
+	var resp EnqueueResponse
+	path := "/api/v1/workflows/" + url.PathEscape(workflowName) + "/runs"
+	if err := c.post(ctx, path, req, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// GetWorkflowRun returns the current state of a workflow run. Effective
+// env/secret keys are NAMES only — plaintext values never traverse the
+// control plane (see docs/architecture/security-tiers.md).
+func (c *Client) GetWorkflowRun(ctx context.Context, runID string) (*WorkflowRun, error) {
+	var run WorkflowRun
+	if err := c.get(ctx, "/workflows/runs/"+url.PathEscape(runID), &run); err != nil {
+		return nil, err
+	}
+	return &run, nil
+}
+
 // ── Health ──────────────────────────────────────────────────
 
 // Health checks if the Sagewai server is reachable.
