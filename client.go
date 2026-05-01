@@ -153,6 +153,67 @@ type SpendSummary struct {
 	TotalTokens   int     `json:"total_tokens"`
 }
 
+// ── Workflow runs (Sagewai 1.0 architecture) ────────────────
+
+// ExecutionMode is the per-run execution mode taxonomy from
+// docs/architecture/execution-modes.md (Mode 0/1/2/3/3b).
+type ExecutionMode string
+
+const (
+	// ExecutionModeBare — Mode 0: inline on worker, no sandbox.
+	ExecutionModeBare ExecutionMode = "bare"
+	// ExecutionModeSandboxed — Mode 1: sandbox, no identity.
+	ExecutionModeSandboxed ExecutionMode = "sandboxed"
+	// ExecutionModeIdentity — Mode 2: sandbox + Sealed identity injected.
+	ExecutionModeIdentity ExecutionMode = "identity"
+	// ExecutionModeFull — Mode 3: + CLI agent + artifact destination.
+	ExecutionModeFull ExecutionMode = "full"
+	// ExecutionModeFullJIT — Mode 3b: + bidirectional JIT credential callback.
+	ExecutionModeFullJIT ExecutionMode = "full_jit"
+)
+
+// ArtifactDestination configures where Mode 3+ CLI outputs are uploaded.
+// Type is "github", "s3", "local", or "none". Target is the destination
+// reference (repo URL, bucket name, or local path).
+type ArtifactDestination struct {
+	Type   string         `json:"type"`
+	Target string         `json:"target,omitempty"`
+	Extra  map[string]any `json:"extra,omitempty"`
+}
+
+// EnqueueRequest is the body of POST /api/v1/workflows/{name}/runs.
+type EnqueueRequest struct {
+	InputData           any                  `json:"input_data,omitempty"`
+	ExecutionMode       ExecutionMode        `json:"execution_mode"`
+	SecurityProfileRef  string               `json:"security_profile_ref,omitempty"`
+	SecurityOverrides   map[string]string    `json:"security_overrides,omitempty"`
+	ArtifactDestination *ArtifactDestination `json:"artifact_destination,omitempty"`
+}
+
+// EnqueueResponse is the response from a successful enqueue.
+type EnqueueResponse struct {
+	RunID  string `json:"run_id"`
+	Status string `json:"status"`
+}
+
+// WorkflowRun is the run-status payload returned by GET /workflows/runs/{id}.
+// Effective env/secret keys are NAMES only — never plaintext values.
+type WorkflowRun struct {
+	WorkflowName        string               `json:"workflow_name"`
+	RunID               string               `json:"run_id"`
+	Status              string               `json:"status"`
+	InputData           any                  `json:"input_data,omitempty"`
+	OutputData          any                  `json:"output_data,omitempty"`
+	StartedAt           *float64             `json:"started_at,omitempty"`
+	CompletedAt         *float64             `json:"completed_at,omitempty"`
+	ProjectID           string               `json:"project_id,omitempty"`
+	ExecutionMode       ExecutionMode        `json:"execution_mode"`
+	SecurityProfileRef  string               `json:"security_profile_ref,omitempty"`
+	EffectiveEnvKeys    []string             `json:"effective_env_keys,omitempty"`
+	EffectiveSecretKeys []string             `json:"effective_secret_keys,omitempty"`
+	ArtifactDestination *ArtifactDestination `json:"artifact_destination,omitempty"`
+}
+
 // APIError is returned when the API responds with an error status.
 type APIError struct {
 	StatusCode int
@@ -282,6 +343,32 @@ func (c *Client) ListTokens(ctx context.Context, agentName string) ([]TokenInfo,
 // RevokeToken revokes an access token by ID.
 func (c *Client) RevokeToken(ctx context.Context, tokenID string) error {
 	return c.post(ctx, "/gateway/tokens/"+url.PathEscape(tokenID)+"/revoke", nil, nil)
+}
+
+// ── Workflow runs ───────────────────────────────────────────
+
+// EnqueueRun submits a new run for a registered workflow. Maps to
+// docs/architecture/execution-modes.md and DurableWorkflow.enqueue
+// in the platform SDK. The control plane persists a workflow_runs row
+// in pending status; a worker claims it and executes per execution_mode.
+func (c *Client) EnqueueRun(ctx context.Context, workflowName string, req *EnqueueRequest) (*EnqueueResponse, error) {
+	var resp EnqueueResponse
+	path := "/api/v1/workflows/" + url.PathEscape(workflowName) + "/runs"
+	if err := c.post(ctx, path, req, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// GetWorkflowRun returns the current state of a workflow run. Effective
+// env/secret keys are NAMES only — plaintext values never traverse the
+// control plane (see docs/architecture/security-tiers.md).
+func (c *Client) GetWorkflowRun(ctx context.Context, runID string) (*WorkflowRun, error) {
+	var run WorkflowRun
+	if err := c.get(ctx, "/workflows/runs/"+url.PathEscape(runID), &run); err != nil {
+		return nil, err
+	}
+	return &run, nil
 }
 
 // ── Health ──────────────────────────────────────────────────
